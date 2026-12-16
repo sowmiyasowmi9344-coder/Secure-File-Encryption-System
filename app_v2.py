@@ -1,7 +1,9 @@
+
 from tkinter import *
 from tkinter import filedialog, messagebox
-from cryptography.fernet import Fernet
+from cryptography.fernet import Fernet, InvalidToken
 import os
+
 print("Program Started")
 
 # Load encryption key
@@ -10,12 +12,14 @@ with open("secret.key", "rb") as key_file:
 
 cipher = Fernet(key)
 
-
 PASSWORD = "1234"
 selected_file = ""
 
 
-# Encrypt Function
+# -------------------------------
+# ENCRYPT FUNCTION
+# -------------------------------
+
 def encrypt_file():
 
     if selected_file == "":
@@ -26,28 +30,33 @@ def encrypt_file():
         return
 
     try:
+        # Read original file
         with open(selected_file, "rb") as file:
             data = file.read()
 
+        # Encrypt file data
         encrypted_data = cipher.encrypt(data)
 
+        # Get folder and original filename
         folder = os.path.dirname(selected_file)
+        original_filename = os.path.basename(selected_file)
 
-        filename = os.path.splitext(
-            os.path.basename(selected_file)
-        )[0]
+        # Create encrypted filename
+        encrypted_filename = original_filename + "_encrypted.enc"
 
         encrypted_file = os.path.join(
             folder,
-            filename + "_encrypted.enc"
+            encrypted_filename
         )
 
+        # Save encrypted data
         with open(encrypted_file, "wb") as file:
             file.write(encrypted_data)
 
         messagebox.showinfo(
             "Success",
-            "File Encrypted Successfully"
+            "File Encrypted Successfully!\n\n"
+            + encrypted_file
         )
 
     except Exception as e:
@@ -57,7 +66,10 @@ def encrypt_file():
         )
 
 
-# Decrypt Function
+# -------------------------------
+# DECRYPT FUNCTION
+# -------------------------------
+
 def decrypt_file():
 
     if selected_file == "":
@@ -68,34 +80,63 @@ def decrypt_file():
         return
 
     try:
+        # Read encrypted file
         with open(selected_file, "rb") as file:
             encrypted_data = file.read()
 
+        # Decrypt file data
         decrypted_data = cipher.decrypt(encrypted_data)
 
+        # Get folder and encrypted filename
         folder = os.path.dirname(selected_file)
+        encrypted_filename = os.path.basename(selected_file)
 
-        decrypted_file = os.path.join(
-            folder,
-            "decrypted_file.txt"
+        # Remove encryption suffix to get original filename
+        suffix = "_encrypted.enc"
+
+        if encrypted_filename.endswith(suffix):
+            original_filename = encrypted_filename[:-len(suffix)]
+        else:
+            original_filename = "decrypted_file"
+
+        # Ask user where to save the decrypted file
+        decrypted_file = filedialog.asksaveasfilename(
+            title="Save Decrypted File",
+            initialdir=folder,
+            initialfile="decrypted_" + original_filename,
+            filetypes=[("All Files", "*.*")]
         )
 
+        if not decrypted_file:
+            return
+
+        # Save decrypted data in binary format
         with open(decrypted_file, "wb") as file:
             file.write(decrypted_data)
 
         messagebox.showinfo(
             "Success",
-            "File Decrypted Successfully"
+            "File Decrypted Successfully!\n\n"
+            + decrypted_file
         )
 
-    except:
+    except InvalidToken:
+        messagebox.showerror(
+            "Decryption Error",
+            "Invalid encrypted file or incorrect secret key."
+        )
+
+    except Exception as e:
         messagebox.showerror(
             "Error",
-            "Invalid encrypted file"
+            str(e)
         )
 
 
-# Main Window
+# -------------------------------
+# MAIN WINDOW
+# -------------------------------
+
 def open_main_window():
 
     global selected_file
@@ -115,77 +156,75 @@ def open_main_window():
         False
     )
 
-
     Label(
         window,
-        text="🔐 Secure File Encryption & Decryption",
-        font=("Arial",18,"bold")
+        text="Secure File Encryption & Decryption",
+        font=("Arial", 18, "bold")
     ).pack(pady=30)
-
 
     file_label = Label(
         window,
         text="No File Selected",
         fg="blue",
-        font=("Arial",10)
+        font=("Arial", 10)
     )
 
     file_label.pack()
 
-
+    # Browse File Function
     def browse_file():
 
         global selected_file
 
-        selected_file = filedialog.askopenfilename()
+        selected_file = filedialog.askopenfilename(
+            title="Select a File",
+            filetypes=[("All Files", "*.*")]
+        )
 
         if selected_file:
             file_label.config(
                 text=selected_file
             )
 
-
     Button(
         window,
-        text="📂 Browse File",
+        text="Browse File",
         width=20,
-        font=("Arial",14),
+        font=("Arial", 14),
         command=browse_file
     ).pack(pady=15)
 
-
     Button(
         window,
-        text="🔒 Encrypt File",
+        text="Encrypt File",
         width=20,
-        font=("Arial",14),
+        font=("Arial", 14),
         command=encrypt_file
     ).pack(pady=10)
 
-
     Button(
         window,
-        text="🔓 Decrypt File",
+        text="Decrypt File",
         width=20,
-        font=("Arial",14),
+        font=("Arial", 14),
         command=decrypt_file
     ).pack(pady=10)
 
-
     Button(
         window,
-        text="❌ Exit",
+        text="Exit",
         width=20,
-        font=("Arial",14),
+        font=("Arial", 14),
         command=window.destroy
     ).pack(pady=10)
-
 
     window.mainloop()
 
 
+# -------------------------------
+# LOGIN FUNCTION
+# -------------------------------
 
-# Login Function
 def check_login():
 
     if password_entry.get() == PASSWORD:
@@ -202,8 +241,9 @@ def check_login():
         )
 
 
-
-# Login Window
+# -------------------------------
+# LOGIN WINDOW
+# -------------------------------
 
 login = Tk()
 
@@ -220,19 +260,16 @@ login.resizable(
     False
 )
 
-
 Label(
     login,
     text="Secure File Encryption",
-    font=("Arial",16,"bold")
+    font=("Arial", 16, "bold")
 ).pack(pady=30)
-
 
 Label(
     login,
     text="Enter Password"
 ).pack()
-
 
 password_entry = Entry(
     login,
@@ -242,13 +279,11 @@ password_entry = Entry(
 
 password_entry.pack(pady=10)
 
-
 Button(
     login,
     text="Login",
     width=15,
     command=check_login
 ).pack(pady=10)
-
 
 login.mainloop()
